@@ -19,9 +19,8 @@ jobs:
 
       - name: Android SDK kur
         uses: android-actions/setup-android@v3
-
-      - name: Android platformunu kur
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
 
       - name: Gradle kur
         uses: gradle/actions/setup-gradle@v4
