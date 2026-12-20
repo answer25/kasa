@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Kasa Defteri</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--tx:#1d1d1b;--mut:#77756e;--ac:#0f7b4f;--acx:#fff;--bd:#e3e1d9;--dg:#c0392b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161615;--card:#222221;--tx:#f0efe9;--mut:#9a988f;--ac:#3ec58a;--acx:#0b1f16;--bd:#34332f;--dg:#ff7a68}}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:150px}
+.wrap{max-width:520px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:4px 0 12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px}
+input{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:12px;width:100%}
+input.amt{font-size:22px;font-weight:600}
+button{font:inherit;border:0;border-radius:10px;padding:12px 16px;cursor:pointer;background:var(--ac);color:var(--acx);font-weight:600}
+button.ghost{background:transparent;color:var(--mut);border:1px solid var(--bd);font-weight:500}
+.sign{display:flex;gap:6px;margin-top:8px}
+.sign button{flex:1}
+.sign button.on{background:var(--ac);color:var(--acx)}
+.sign button:not(.on){background:transparent;color:var(--mut);border:1px solid var(--bd)}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--bd)}
+li:last-child{border-bottom:0}
+li .n{flex:1;min-width:0}
+li .n small{display:block;color:var(--mut)}
+li .v{font-weight:600;font-variant-numeric:tabular-nums}
+li .v.neg{color:var(--dg)}
+li button{padding:6px 10px;background:transparent;color:var(--dg);border:1px solid var(--bd)}
+.empty{color:var(--mut);text-align:center;padding:14px 0}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--bd);padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px))}
+.bar .in{max-width:520px;margin:0 auto;display:flex;justify-content:space-between;align-items:center}
+.bar .l{color:var(--mut);font-size:14px}
+.bar .d{color:var(--mut);font-size:13px;margin-top:2px;font-variant-numeric:tabular-nums}
+.bar .t{font-size:30px;font-weight:700;color:var(--ac);font-variant-numeric:tabular-nums}
+.hist{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--bd);cursor:pointer}
+.hist:last-child{border-bottom:0}
+.hist span:last-child{font-weight:600;font-variant-numeric:tabular-nums}
+.top{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+.top input{flex:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Kasa Defteri</h1>
+  <div class="top">
+    <input type="date" id="date">
+    <button class="ghost" id="today">Bugün</button>
+  </div>
+
+  <div class="card">
+    <input class="amt" id="amt" type="number" inputmode="decimal" step="0.01" placeholder="Tutar (₺)">
+    <div class="sign">
+      <button id="plus" class="on">Giriş (+)</button>
+      <button id="minus">Çıkış (−)</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <input id="note" type="text" placeholder="Not (isteğe bağlı)">
+      <button id="add">Ekle</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <ul id="list"></ul>
+  </div>
+
+  <div class="card">
+    <div style="font-weight:600;margin-bottom:6px">Geçmiş günler</div>
+    <div id="hist"></div>
+  </div>
+</div>
+
+<div class="bar"><div class="in"><div><div class="l">Kasa Toplam</div><div class="d" id="day">Gün toplamı: 0,00 ₺</div></div><span class="t" id="total">0,00 ₺</span></div></div>
+
+<script>
+(function(){
+  var KEY='kasa-defteri-v1', data={}, sign=1;
+  try{ var raw=localStorage.getItem(KEY); if(raw) data=JSON.parse(raw)||{}; }catch(e){ data={}; }
+  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(data)); }catch(e){} }
+  function todayStr(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+  var $=function(i){return document.getElementById(i)};
+  var fmt=new Intl.NumberFormat('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  function money(n){ return fmt.format(n)+' ₺'; }
+  function sum(arr){ return (arr||[]).reduce(function(a,b){return a+b.v},0); }
+  function cur(){ return $('date').value||todayStr(); }
+
+  function render(){
+    var d=cur(), items=data[d]||[], ul=$('list');
+    ul.innerHTML='';
+    if(!items.length){ ul.innerHTML='<div class="empty">Bu gün için kayıt yok</div>'; }
+    items.forEach(function(it,i){
+      var li=document.createElement('li');
+      var n=document.createElement('div'); n.className='n';
+      n.textContent=it.note||('Kayıt '+(i+1));
+      var s=document.createElement('small'); s.textContent=it.t||''; n.appendChild(s);
+      var v=document.createElement('div'); v.className='v'+(it.v<0?' neg':''); v.textContent=money(it.v);
+      var b=document.createElement('button'); b.textContent='Sil';
+      b.onclick=function(){ items.splice(i,1); if(!items.length) delete data[d]; save(); render(); };
+      li.appendChild(n); li.appendChild(v); li.appendChild(b); ul.appendChild(li);
+    });
+    var all=0; Object.keys(data).forEach(function(k){ all+=sum(data[k]); });
+    all=Math.round(all*100)/100;
+    $('total').textContent=money(all);
+    var p0=d.split('-'); $('day').textContent='Gün toplamı ('+p0[2]+'.'+p0[1]+'): '+money(sum(items));
+    var h=$('hist'); h.innerHTML='';
+    var days=Object.keys(data).sort().reverse();
+    if(!days.length) h.innerHTML='<div class="empty">Henüz kayıt yok</div>';
+    days.slice(0,30).forEach(function(k){
+      var r=document.createElement('div'); r.className='hist';
+      var p=k.split('-'); var a=document.createElement('span'); a.textContent=p[2]+'.'+p[1]+'.'+p[0];
+      var b=document.createElement('span'); b.textContent=money(sum(data[k]));
+      r.appendChild(a); r.appendChild(b);
+      r.onclick=function(){ $('date').value=k; render(); window.scrollTo(0,0); };
+      h.appendChild(r);
+    });
+  }
+
+  function add(){
+    var raw=$('amt').value.replace(',','.'), n=parseFloat(raw);
+    if(isNaN(n)||n===0){ $('amt').focus(); return; }
+    var d=cur(); data[d]=data[d]||[];
+    var now=new Date();
+    data[d].push({v:Math.round(Math.abs(n)*sign*100)/100, note:$('note').value.trim(), t:String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0')});
+    save(); $('amt').value=''; $('note').value=''; $('amt').focus(); render();
+  }
+
+  $('add').onclick=add;
+  $('amt').addEventListener('keydown',function(e){ if(e.key==='Enter') add(); });
+  $('note').addEventListener('keydown',function(e){ if(e.key==='Enter') add(); });
+  $('plus').onclick=function(){ sign=1; $('plus').className='on'; $('minus').className=''; };
+  $('minus').onclick=function(){ sign=-1; $('minus').className='on'; $('plus').className=''; };
+  $('today').onclick=function(){ $('date').value=todayStr(); render(); };
+  $('date').onchange=render;
+  $('date').value=todayStr();
+  render();
+})();
+</script>
+</body>
+</html>
