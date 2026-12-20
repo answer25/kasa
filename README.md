@@ -2,6 +2,10 @@
 
 Android WebView uygulaması; günlük giriş ve çıkışları cihazda saklar.
 
+Önceki APK farklı bir imzayla dağıtıldığı için güncel uygulama telefona
+`Kasa Defteri (Yeni)` adıyla ayrı kurulur. Eski uygulama ve kayıtları korunur;
+yeni uygulamanın kayıtları eskisinden ayrı ve başlangıçta boştur.
+
 ## APK oluşturma
 
 GitHub deposundaki **Actions** sekmesinden **APK Derle** iş akışını çalıştırın.
